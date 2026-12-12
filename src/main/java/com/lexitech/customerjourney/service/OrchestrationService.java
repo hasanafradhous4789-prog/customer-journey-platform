@@ -187,7 +187,11 @@ public class OrchestrationService {
 
     public JourneyWorkflow updateState(Long leadId, String newState) {
 
-        if (!List.of("ACTIVE", "PAUSED", "CANCELLED")
+        if ("RESUMED".equals(newState) || "ACTIVE".equals(newState)) {
+            newState = "RUNNING";
+        }
+
+        if (!List.of("RUNNING", "PAUSED", "CANCELLED")
                 .contains(newState)) {
             throw new IllegalArgumentException("Invalid workflow state");
         }
