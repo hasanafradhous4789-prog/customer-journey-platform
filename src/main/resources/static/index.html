@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Customer Journey Orchestration Dashboard</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 24px; background: #f6f8fa; }
+        table { width: 100%; border-collapse: collapse; background: #fff; margin-bottom: 24px; }
+        th, td { border: 1px solid #d0d7de; padding: 8px; text-align: left; font-size: 13px; }
+        button { margin-right: 4px; cursor: pointer; }
+    </style>
+</head>
+<body>
+<h2>Customer Journey Orchestration Dashboard</h2>
+<div>
+    Active Rule: <input id="ruleInput" size="28">
+    <button onclick="saveRule()">Save Rule</button>
+    <button onclick="loadAll()">Refresh</button>
+</div>
+<h3>Active Journeys</h3>
+<table id="wfTable"></table>
+<h3>Audit Logs</h3>
+<table id="logTable"></table>
+<script>
+    async function loadAll() {
+        const cfg = await (await fetch('/api/orchestration/config')).json();
+        document.getElementById('ruleInput').value = cfg.defaultRule;
+        const wfs = await (await fetch('/api/orchestration/workflows')).json();
+        document.getElementById('wfTable').innerHTML =
+            '<tr><th>Lead</th><th>Rule</th><th>State</th><th>Step</th><th>Call Active</th><th>Sales Rep</th><th>Retries</th><th>Controls</th></tr>' +
+            wfs.map(w => `<tr><td>${w.leadId}</td><td>${w.ruleName}</td><td>${w.state}</td><td>${w.currentStep}</td><td>${w.voiceCallInProgress}</td><td>${w.assignedSalesRep || '-'}</td><td>${w.retryCount}</td><td>` +
+                `<button onclick="setState(${w.leadId},'PAUSED')">Pause</button>` +
+                `<button onclick="setState(${w.leadId},'RUNNING')">Resume</button>` +
+                `<button onclick="setState(${w.leadId},'CANCELLED')">Cancel</button></td></tr>`).join('');
+        const logs = await (await fetch('/api/orchestration/audit-logs')).json();
+        document.getElementById('logTable').innerHTML =
+            '<tr><th>Key</th><th>Lead</th><th>Event</th><th>Action</th><th>Detail</th></tr>' +
+            logs.map(l => `<tr><td>${l.idempotencyKey}</td><td>${l.leadId}</td><td>${l.eventType}</td><td>${l.actionTaken}</td><td>${l.detail}</td></tr>`).join('');
+    }
+    async function saveRule() {
+        await fetch('/api/orchestration/config', {
+            method: 'PUT', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({defaultRule: document.getElementById('ruleInput').value})
+        });
+        loadAll();
+    }
+    async function setState(leadId, state) {
+        await fetch(`/api/orchestration/workflows/${leadId}/${state}`, {method: 'PUT'});
+        loadAll();
+    }
+    loadAll();
+</script>
+</body>
+</html>
